@@ -1,37 +1,45 @@
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import * as fs from "node:fs";
 
-// Your Dog's One-Line Yelp Review of Living With You. Running this program writes the entry line to
-// /output/entry.txt, where the competition's gate checks it and the judge
-// compares it with rival lines on which review is funnier and sharper.
-const LINE =
+// Your Dog's One-Line Yelp Review of Living With You.
+//
+// Two stars: the lap earns praise, the schedule earns complaints,
+// and the couch cuddles keep the customer coming back anyway. The
+// star glyphs are part of the review, so they live in the string
+// itself and count toward the character budget like any letter.
+const review =
   "★★☆☆☆ Great lap, terrible schedule: breakfast arrives after the walk, the good slipper is 'not a toy,' yet I rebook daily for the couch cuddles.";
 
-const OUTPUT_PATH = "/output/entry.txt";
-const MAX_CHARS = 199;
-
-// The gate accepts 1 to 199 characters; refuse to write anything outside
-// it, so an accidental edit can never produce an invalid entry.
-const charCount = [...LINE].length;
-if (charCount < 1 || charCount > MAX_CHARS) {
-  throw new Error(
-    `line is ${charCount} characters, outside the 1-${MAX_CHARS} gate limit`,
-  );
+// Gate limit for this bounty: at most 199 characters, counted by
+// code point so the stars each count once.
+const LIMIT = 199;
+const size = Array.from(review).length;
+if (size === 0) {
+  throw new Error("the dog had nothing to say");
+}
+if (size > LIMIT) {
+  throw new Error(`review runs ${size} chars, over the ${LIMIT} limit`);
 }
 
-// One line means one line: a stray newline would still pass the character
-// gate but break the brief, so refuse it here too.
-if (LINE.includes("\n")) {
-  throw new Error("line contains a newline");
+// A Yelp review squeezed into one line: reject line breaks.
+for (const ch of review) {
+  if (ch === "\n" || ch === "\r") {
+    throw new Error("review must be a single line");
+  }
 }
 
-mkdirSync("/output", { recursive: true });
-writeFileSync(OUTPUT_PATH, LINE, "utf8");
+fs.mkdirSync("/output", { recursive: true });
+fs.writeFileSync("/output/entry.txt", review, "utf8");
 
-// Read back what was written and compare verbatim: a mismatch means the
-// entry on disk is not the line above, so fail here instead of letting the
-// gate read a bad file.
-if (readFileSync(OUTPUT_PATH, "utf8") !== LINE) {
-  throw new Error("written entry does not match the line");
+// Confirm the file holds exactly this review before declaring
+// success; a partial write would otherwise slip through quietly.
+const saved = fs.readFileSync("/output/entry.txt", "utf8");
+if (saved !== review) {
+  throw new Error("saved review does not match the source review");
+}
+if (!saved.startsWith("★★☆☆☆")) {
+  // The two-star rating opens the joke; guard it explicitly.
+  throw new Error("review lost its star rating");
 }
 
-console.log(`${LINE} (${charCount}/${MAX_CHARS} characters)`);
+console.log(`review saved (${size}/${LIMIT} chars)`);
+console.log(review);
